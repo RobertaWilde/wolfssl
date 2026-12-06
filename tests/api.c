@@ -275,6 +275,7 @@
 #include <tests/api/test_tls_bounds.h>
 #include <tests/api/test_tls_msgtype.h>
 #include <tests/api/test_tls_parse.h>
+#include <tests/api/test_downgrade.h>
 #include <tests/api/test_session.h>
 #include <tests/api/test_x509.h>
 #include <tests/api/test_asn.h>
@@ -50559,6 +50560,7 @@ TEST_CASE testCases[] = {
     TEST_TLS_BOUNDS_DECLS,
     TEST_TLS_MSGTYPE_DECLS,
     TEST_TLS_PARSE_DECLS,
+    TEST_DOWNGRADE_DECLS,
     TEST_SESSION_DECLS,
     TEST_DECL(test_wc_DhSetNamedKey),
     TEST_DECL(test_DhAgree_rejects_p_minus_1),

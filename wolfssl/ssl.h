@@ -4242,6 +4242,125 @@ WOLFSSL_API int wolfSSL_GetMaxOutputSize(WOLFSSL* ssl);
 WOLFSSL_API int wolfSSL_GetVersion(const WOLFSSL* ssl);
 WOLFSSL_API int wolfSSL_SetVersion(WOLFSSL* ssl, int version);
 
+/* -----------------------------------------------------------------------
+ * Protocol version downgrade detection and event recording
+ *
+ * A peer may only support an older protocol and the negotiated version can
+ * fall below the floor the application declared. The APIs below compare a
+ * negotiation result against that declared floor, raise an alert through an
+ * optional callback/log message and keep an audit trail of records shaped
+ * as "connection - declared floor - negotiated result - downgrade marker".
+ *
+ * Version arguments use the WOLFSSL_SSLV3 .. WOLFSSL_DTLS1_3 enumeration,
+ * the same values accepted by wolfSSL_CTX_SetMinVersion(); the comparator
+ * also accepts raw wire encodings such as 0x0303 (TLS 1.2).
+ * ----------------------------------------------------------------------- */
+
+/* No negotiated result is available (the negotiation was rejected). */
+#define WOLFSSL_DOWNGRADE_VERSION_NONE        (-1)
+
+/* Result of comparing a negotiated version with the declared floor. */
+typedef enum WOLFSSL_DowngradeVerdict {
+    WOLFSSL_DOWNGRADE_VERDICT_NONE         = 0, /* no result / bad argument */
+    WOLFSSL_DOWNGRADE_VERDICT_ABOVE_FLOOR  = 1,/* negotiated > floor */
+    WOLFSSL_DOWNGRADE_VERDICT_AT_FLOOR     = 2,/* negotiated == floor */
+    WOLFSSL_DOWNGRADE_VERDICT_BELOW_FLOOR = 3 /* negotiated < floor */
+} WOLFSSL_DowngradeVerdict;
+
+/* Kind of event carried by a downgrade record. */
+typedef enum WOLFSSL_DowngradeEventKind {
+    WOLFSSL_DOWNGRADE_EVENT_DECISION = 0, /* completed negotiation judged */
+    WOLFSSL_DOWNGRADE_EVENT_REJECTED = 1, /* negotiation rejected, no result */
+    WOLFSSL_DOWNGRADE_EVENT_RETRY    = 2, /* a retry attempt was recorded */
+    WOLFSSL_DOWNGRADE_EVENT_ALPN     = 3  /* ALPN mismatch observed */
+} WOLFSSL_DowngradeEventKind;
+
+/* WOLFSSL_DowngradeRecord.flags bits. */
+#define WOLFSSL_DOWNGRADE_REC_FLAG_ALPN_OFFERED  0x01u /* ALPN was offered */
+#define WOLFSSL_DOWNGRADE_REC_FLAG_RETRY          0x02u /* retry attempt */
+
+/* Audit record for one negotiation attempt. The four required fields are
+ * connection, declaredMin (declared floor), negotiatedVersion (negotiation
+ * result) and downgraded (downgrade marker). */
+typedef struct WOLFSSL_DowngradeRecord {
+    void*           connection;          /* connection identity (WOLFSSL*) */
+    unsigned int    connId;             /* monotonic per-connection id */
+    int             declaredMin;         /* declared floor (version enum) */
+    int             negotiatedVersion;   /* negotiated result; NONE if rejected */
+    int             peerVersion;         /* peer-offered version when known */
+    unsigned char   downgraded;          /* downgrade marker: result < floor */
+    unsigned char   atFloor;             /* result exactly equals the floor */
+    unsigned char   verdict;             /* WOLFSSL_DowngradeVerdict */
+    unsigned char   eventKind;           /* WOLFSSL_DowngradeEventKind */
+    unsigned char   attempt;             /* 1-based attempt for connection */
+    unsigned char   alpnMatched;         /* ALPN agreed with an offered name */
+    unsigned int    flags;               /* WOLFSSL_DOWNGRADE_REC_FLAG_* */
+    int             alpnStatus;         /* ALPN lookup result code */
+    unsigned int    seq;                 /* global event sequence number */
+} WOLFSSL_DowngradeRecord;
+
+/* Alert callback invoked after a record is appended. The record pointer is
+ * valid only for the duration of the callback. */
+typedef void (*WOLFSSL_DowngradeCb)(WOLFSSL* ssl,
+                                    const WOLFSSL_DowngradeRecord* record,
+                                    void* userCtx);
+
+/* Monotonic rank of a version (public enum or raw wire encoding); returns
+ * -1 for an unknown version. Pure: no allocation, locking or I/O. */
+WOLFSSL_API int wolfSSL_DowngradeVersionRank(int version);
+
+/* Fast negotiation decision against the declared floor. An exact match is
+ * WOLFSSL_DOWNGRADE_VERDICT_AT_FLOOR and is not a downgrade. */
+WOLFSSL_API WOLFSSL_DowngradeVerdict wolfSSL_DowngradeDecide(int declaredMin,
+                                                             int negotiated);
+
+/* Human-readable names for verdicts and version values. */
+WOLFSSL_API const char* wolfSSL_DowngradeVerdictString(
+                                                    WOLFSSL_DowngradeVerdict v);
+WOLFSSL_API const char* wolfSSL_DowngradeVersionString(int version);
+
+/* Declare the floor for every connection of a CTX, or for one connection
+ * (the per-connection value overrides the CTX value). */
+WOLFSSL_API int wolfSSL_CTX_SetDowngradeFloor(WOLFSSL_CTX* ctx, int version);
+WOLFSSL_API int wolfSSL_SetDowngradeFloor(WOLFSSL* ssl, int version);
+WOLFSSL_API int wolfSSL_GetDowngradeFloor(const WOLFSSL* ssl);
+
+/* Register the downgrade alert callback and its user context. */
+WOLFSSL_API int wolfSSL_CTX_SetDowngradeCb(WOLFSSL_CTX* ctx,
+                                           WOLFSSL_DowngradeCb cb, void* arg);
+
+/* Supply caller-owned storage for the ring event log (no library allocation).
+ * storage must have room for capacity records and outlive the CTX. Passing
+ * NULL and 0 restores the built-in ring. */
+WOLFSSL_API int wolfSSL_CTX_SetDowngradeLog(WOLFSSL_CTX* ctx,
+                                            WOLFSSL_DowngradeRecord* storage,
+                                            unsigned int capacity);
+
+/* Event log access. The count is the cumulative number of recorded events;
+ * GetRecord indexes events oldest-first over the retained ring window. */
+WOLFSSL_API unsigned int wolfSSL_CTX_GetDowngradeEventCount(const WOLFSSL_CTX* ctx);
+WOLFSSL_API int wolfSSL_CTX_GetDowngradeRecord(const WOLFSSL_CTX* ctx,
+                                               unsigned int index,
+                                               WOLFSSL_DowngradeRecord* out);
+WOLFSSL_API int wolfSSL_CTX_GetLatestDowngradeRecord(const WOLFSSL_CTX* ctx,
+                                                     WOLFSSL_DowngradeRecord* out);
+WOLFSSL_API int wolfSSL_CTX_ClearDowngradeRecords(WOLFSSL_CTX* ctx);
+
+/* Latest record produced for one connection. */
+WOLFSSL_API int wolfSSL_GetDowngradeRecord(const WOLFSSL* ssl,
+                                           WOLFSSL_DowngradeRecord* out);
+
+/* Record one negotiation attempt explicitly. The library handshake hooks
+ * call this for completed and rejected negotiations; applications and
+ * white-box drivers may call it to log rejected or retried attempts. When
+ * out is non-NULL it receives a copy of the stored record. */
+WOLFSSL_API int wolfSSL_DowngradeRecordEvent(WOLFSSL_CTX* ctx, WOLFSSL* ssl,
+                                             int declaredMin, int negotiated,
+                                             int peerVersion,
+                                             int alpnMatched, int alpnStatus,
+                                             int eventKind, unsigned int flags,
+                                             WOLFSSL_DowngradeRecord* out);
+
 /* moved to asn.c, old names kept for backwards compatibility */
 #define wolfSSL_KeyPemToDer    wc_KeyPemToDer
 #define wolfSSL_CertPemToDer   wc_CertPemToDer

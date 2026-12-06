@@ -303,6 +303,10 @@ static int wolfssl_handshake_done(WOLFSSL* ssl)
     #endif /* NO_HANDSHAKE_DONE_CB */
 
     if (ret == 0) {
+        /* Record the negotiated version against the declared downgrade floor
+         * (client side only; no-op when the feature is not armed). */
+        Downgrade_OnHandshakeDone(ssl);
+
         if (!ssl->options.dtls) {
             if (!ssl->options.keepResources) {
                 FreeHandshakeResources(ssl);

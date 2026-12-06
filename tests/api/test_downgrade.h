@@ -1,0 +1,44 @@
+/* test_downgrade.h
+ *
+ * Copyright (C) 2006-2026 wolfSSL Inc.
+ *
+ * This file is part of wolfSSL.
+ *
+ * wolfSSL is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * wolfSSL is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software
+ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1335, USA
+ */
+
+#ifndef TESTS_API_TEST_DOWNGRADE_H
+#define TESTS_API_TEST_DOWNGRADE_H
+
+int test_downgrade_decision_boundaries(void);
+int test_downgrade_perf_10k_decisions(void);
+int test_downgrade_record_log_cb(void);
+int test_downgrade_alpn_mismatch_record(void);
+int test_downgrade_retry_after_rejection(void);
+int test_downgrade_e2e_version_floor(void);
+int test_downgrade_e2e_alpn_mismatch_continue(void);
+int test_downgrade_e2e_alpn_and_retry(void);
+
+#define TEST_DOWNGRADE_DECLS                                                  \
+    TEST_DECL_GROUP("downgrade", test_downgrade_decision_boundaries),         \
+    TEST_DECL_GROUP("downgrade", test_downgrade_perf_10k_decisions),         \
+    TEST_DECL_GROUP("downgrade", test_downgrade_record_log_cb),              \
+    TEST_DECL_GROUP("downgrade", test_downgrade_alpn_mismatch_record),       \
+    TEST_DECL_GROUP("downgrade", test_downgrade_retry_after_rejection),      \
+    TEST_DECL_GROUP("downgrade", test_downgrade_e2e_version_floor),         \
+    TEST_DECL_GROUP("downgrade", test_downgrade_e2e_alpn_mismatch_continue), \
+    TEST_DECL_GROUP("downgrade", test_downgrade_e2e_alpn_and_retry)
+
+#endif /* TESTS_API_TEST_DOWNGRADE_H */

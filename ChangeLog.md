@@ -2,6 +2,26 @@
 
 ## New Features
 
+* Added protocol version negotiation downgrade detection, alerting and event
+  recording. An application declares a floor with
+  `wolfSSL_CTX_SetDowngradeFloor()`/`wolfSSL_SetDowngradeFloor()` (the
+  `WOLFSSL_SSLV3`..`WOLFSSL_DTLS1_3` version enumeration, or a raw wire
+  version such as `0x0303`); the pure `wolfSSL_DowngradeDecide()` comparator
+  classifies a negotiated result as above the floor, exactly at the floor
+  (not a downgrade) or below it. Every attempt is stored as a
+  `WOLFSSL_DowngradeRecord` containing the connection, the declared floor,
+  the negotiated result and the downgrade marker (plus ALPN status and
+  attempt/retry number) in a CTX ring log accessible via
+  `wolfSSL_CTX_GetDowngradeRecord()`/`wolfSSL_CTX_GetDowngradeEventCount()`,
+  or in caller-owned storage via `wolfSSL_CTX_SetDowngradeLog()`.
+  `wolfSSL_CTX_SetDowngradeCb()` registers an alert callback invoked for each
+  decision; the library hooks the client handshake completion and version
+  rejection paths so real connections are recorded automatically. The
+  decision hot path is integer-only (10,000 judgments measure well under
+  300 ms), and `tests/api/test_downgrade.c` covers the at-floor,
+  below-floor, ALPN-mismatch and rejected-then-retried boundaries plus
+  memio end-to-end handshakes.
+
 * Added `WOLFSSL_NO_RSA_SW` and `WOLFSSL_NO_ECC_SW` for hardware-only public-key
   builds on the NXP SE05x and Arm CryptoCell-310 ports. `WOLFSSL_NO_RSA_SW`
   leaves out the software modular exponentiation, the prime search behind

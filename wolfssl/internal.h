@@ -2463,6 +2463,12 @@ WOLFSSL_LOCAL int  DoServerHello(WOLFSSL* ssl, const byte* input, word32* inOutI
                       word32 helloSz);
 WOLFSSL_LOCAL int  CompleteServerHello(WOLFSSL *ssl);
 WOLFSSL_LOCAL int  CheckVersion(WOLFSSL *ssl, ProtocolVersion pv);
+/* Protocol version downgrade detection/recording hooks (src/downgrade.c).
+ * All three are no-ops unless the CTX has a downgrade monitor armed. */
+WOLFSSL_LOCAL void Downgrade_OnHandshakeDone(WOLFSSL* ssl);
+WOLFSSL_LOCAL void Downgrade_OnVersionRejected(WOLFSSL* ssl, int peerVersion,
+                                                int err);
+WOLFSSL_LOCAL void Downgrade_FreeCtx(WOLFSSL_CTX* ctx);
 WOLFSSL_LOCAL int  PickHashSigAlgo(WOLFSSL* ssl, const byte* hashSigAlgo,
                                    word32 hashSigAlgoSz, int matchSuites);
 #if defined(WOLF_PRIVATE_KEY_ID) && !defined(NO_CHECK_PRIVATE_KEY)
@@ -4564,6 +4570,7 @@ typedef struct {
 /* wolfSSL context type */
 struct WOLFSSL_CTX {
     WOLFSSL_METHOD* method;
+    struct WOLFSSL_DowngradeMonitor* downgradeMonitor; /* downgrade event log */
 #ifdef SINGLE_THREADED
     WC_RNG*         rng;          /* to be shared with WOLFSSL w/o locking */
 #endif
@@ -7176,6 +7183,14 @@ struct WOLFSSL {
     HandShakeDoneCb hsDoneCb;          /* notify user handshake done */
     void*           hsDoneCtx;         /* user handshake cb context  */
 #endif
+    /* Protocol downgrade monitoring state (src/downgrade.c). InitSSL()
+     * sets dgFloor to WOLFSSL_DOWNGRADE_VERSION_NONE (unset), in which case
+     * the CTX declared floor is inherited. */
+    int             dgFloor;           /* per-connection declared floor */
+    unsigned int    dgConnId;          /* monotonic connection serial */
+    unsigned char   dgAttempt;         /* attempts recorded on this ssl */
+    unsigned char   dgLastValid;       /* dgLast record is populated */
+    WOLFSSL_DowngradeRecord dgLast;     /* latest record for this conn */
 #ifdef WOLFSSL_ASYNC_IO
 #ifdef WOLFSSL_ASYNC_CRYPT
     WC_ASYNC_DEV* asyncDev;

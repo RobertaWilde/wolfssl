@@ -17475,6 +17475,10 @@ int wolfSSL_connect_TLSv13(WOLFSSL* ssl)
             }
         #endif /* NO_HANDSHAKE_DONE_CB */
 
+        /* Downgrade detection/recording for the TLS 1.3 state machine,
+         * including a negotiated TLS 1.2 fallback. Client side only. */
+        Downgrade_OnHandshakeDone(ssl);
+
             if (!ssl->options.keepResources) {
                 FreeHandshakeResources(ssl);
             }

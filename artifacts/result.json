@@ -1,0 +1,18 @@
+{
+  "uid": "69556",
+  "harness": "Codex CLI",
+  "snapshotUrl": "https://github.com/RobertaWilde/wolfssl/commit/da47e2a8df19e16aa41b3ecbf9996465531f6f35",
+  "harnessVersion": "codex-cli 0.167.2",
+  "operatingSystem": "Ubuntu 26.04.1 LTS",
+  "operatingSystemCell": [
+    "MacOS/Linux"
+  ],
+  "outputDirectory": "/home/dev/feedback/uid69556",
+  "wslDistro": "Ubuntu-26.04",
+  "B": {
+    "success": false,
+    "side": "B",
+    "error": "fatal: cannot change to '/home/dev/feedback/uid69556': No such file or directory",
+    "attempts": 7
+  }
+}

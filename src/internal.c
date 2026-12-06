@@ -3546,6 +3546,8 @@ void SSL_CtxResourceFree(WOLFSSL_CTX* ctx)
     wolfEventQueue_Free(&ctx->event_queue);
 #endif /* HAVE_WOLF_EVENT */
 
+    Downgrade_FreeCtx(ctx);
+
 #ifndef NO_TLS /* its a static global see ssl.c "gNoTlsMethod" */
     XFREE(ctx->method, heapAtCTXInit, DYNAMIC_TYPE_METHOD);
 #endif
@@ -9517,6 +9519,10 @@ int InitSSL(WOLFSSL* ssl, WOLFSSL_CTX* ctx, int writeDup)
     int  ret;
 
     XMEMSET(ssl, 0, sizeof(WOLFSSL));
+    /* The downgrade floor is "unset" until the application declares one;
+     * WOLFSSL_SSLV3 is a valid floor value (enum 0), so 0 cannot be the
+     * sentinel. */
+    ssl->dgFloor = WOLFSSL_DOWNGRADE_VERSION_NONE;
 #ifdef WOLFSSL_CHECK_MEM_ZERO
     wc_MemZero_Add("SSL Keys", &ssl->keys, sizeof(ssl->keys));
 #ifdef WOLFSSL_TLS13
@@ -38440,6 +38446,9 @@ static int IsTls13CipherSuite(byte first, byte second)
 
         ret = CheckVersion(ssl, pv);
         if (ret != 0) {
+            Downgrade_OnVersionRejected(ssl,
+                                        (int)(((unsigned int)pv.major << 8) |
+                                              pv.minor), ret);
             SendAlert(ssl, alert_fatal, wolfssl_alert_protocol_version);
             return ret;
         }
